@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Coffee stamp card</title>
+<meta name="claude:search" content="A digital loyalty stamp card for a coffee shop. Customers see ten stamp slots and the tenth coffee is free. Staff enter a PIN to add a stamp or redeem the free coffee. Looks like a paper punch card with coffee-ring stamps. Also called a coffee loyalty card or punch card.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<style>
+:root{
+  --page:#1f4d45; --card:#f7faf8; --ink:#17332e; --muted:#5b746e; --line:#b9cdc7;
+  --stamp:#a8283d; --stamp-ink:#fff; --btn:#17332e; --btn-ink:#f7faf8;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --page:#10211e; --card:#1b2f2b; --ink:#e8f0ed; --muted:#93aaa4; --line:#3d5a54;
+    --stamp:#f0788a; --stamp-ink:#2a0d13; --btn:#e8f0ed; --btn-ink:#10211e; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --page:#10211e; --card:#1b2f2b; --ink:#e8f0ed; --muted:#93aaa4; --line:#3d5a54;
+  --stamp:#f0788a; --stamp-ink:#2a0d13; --btn:#e8f0ed; --btn-ink:#10211e; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--page);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center;padding:24px 16px}
+main{width:100%;max-width:420px}
+.card{background:var(--card);border-radius:18px;padding:26px 22px 22px;position:relative;
+  -webkit-mask:radial-gradient(circle 9px at 0 62%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 9px at 100% 62%,#0000 98%,#000) right/51% 100% no-repeat;
+  mask:radial-gradient(circle 9px at 0 62%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 9px at 100% 62%,#0000 98%,#000) right/51% 100% no-repeat}
+h1{font-size:2rem;font-weight:800;line-height:1.05;margin:0 0 6px;letter-spacing:-.02em}
+.sub{margin:0;color:var(--muted);font-size:1rem}
+.perf{border:0;border-top:2px dashed var(--line);margin:20px -22px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.slot{aspect-ratio:1;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;color:var(--muted);font-size:.8rem;font-weight:600;position:relative}
+.slot.on{border:2px solid var(--stamp);color:var(--stamp);background:color-mix(in srgb,var(--stamp) 10%,transparent);transform:rotate(var(--r))}
+.slot.on::after{content:"";position:absolute;inset:4px;border-radius:50%;border:1.5px solid var(--stamp);opacity:.5}
+.slot.pop{animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(1.7) rotate(var(--r));opacity:0}to{transform:scale(1) rotate(var(--r));opacity:1}}
+.slot svg{width:58%;height:58%}
+.slot.free{border-style:solid;border-color:var(--ink);color:var(--ink)}
+.slot.free.on{border-color:var(--stamp);color:var(--stamp)}
+.status{margin:18px 0 0;font-weight:600;font-size:1.05rem}
+.panel{margin-top:16px;display:flex;gap:8px}
+input{flex:1;min-width:0;font:inherit;padding:12px 14px;border-radius:10px;border:2px solid var(--line);background:transparent;color:var(--ink)}
+button{font:inherit;font-weight:600;padding:12px 16px;border-radius:10px;border:0;background:var(--btn);color:var(--btn-ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--stamp);outline-offset:2px}
+.msg{min-height:1.4em;margin:8px 0 0;font-size:.9rem;color:var(--muted)}
+.hint{color:#fff;opacity:.75;text-align:center;font-size:.85rem;margin:16px 0 0}
+@media (prefers-reduced-motion:reduce){.slot.pop{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <section class="card" aria-label="Stamp card">
+    <h1 id="shop">Your Coffee Shop</h1>
+    <p class="sub">Buy 9 coffees. Your 10th is free.</p>
+    <hr class="perf">
+    <div class="grid" id="grid" role="list"></div>
+    <p class="status" id="status" aria-live="polite"></p>
+    <div class="panel">
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Staff PIN" aria-label="Staff PIN">
+      <button id="go" type="button">Add stamp</button>
+    </div>
+    <p class="msg" id="msg" aria-live="polite"></p>
+  </section>
+  <p class="hint">Show this card at the counter. Staff add a stamp with each coffee.</p>
+</main>
+<script>
+var SHOP_NAME = "Victoria";
+var PIN_HASH = "95516e0aba3c792cf86fa650520ff9f58adcbbc79412bc8bcecda049d794def3";
+var TOTAL = 10, KEY = "stampcard:v1";
+var ROT = [-6,4,-3,7,-5,3,-7,5,-2,6];
+var CUP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3c0 1.5 1.5 1.5 1.5 3M12 3c0 1.5 1.5 1.5 1.5 3"/></svg>';
+var count = 0, lastAdded = -1;
+var grid = document.getElementById("grid"), statusEl = document.getElementById("status"),
+    msg = document.getElementById("msg"), pin = document.getElementById("pin"), go = document.getElementById("go");
+document.getElementById("shop").textContent = SHOP_NAME;
+document.title = SHOP_NAME + " stamp card";
+
+try { var saved = parseInt(localStorage.getItem(KEY), 10); if (saved >= 0 && saved <= TOTAL) count = saved; } catch (e) {}
+function save() { try { localStorage.setItem(KEY, String(count)); } catch (e) {} }
+
+function render() {
+  grid.innerHTML = "";
+  for (var i = 0; i < TOTAL; i++) {
+    var s = document.createElement("div");
+    var on = i < count, free = i === TOTAL - 1;
+    s.className = "slot" + (on ? " on" : "") + (free ? " free" : "") + (i === lastAdded ? " pop" : "");
+    s.style.setProperty("--r", ROT[i] + "deg");
+    s.setAttribute("role", "listitem");
+    s.setAttribute("aria-label", (free ? "Free coffee" : "Stamp " + (i + 1)) + (on ? ", stamped" : ", empty"));
+    s.innerHTML = on ? CUP : (free ? "Free" : (i + 1));
+    grid.appendChild(s);
+  }
+  var full = count >= TOTAL, left = TOTAL - count;
+  statusEl.textContent = full ? "Free coffee earned. Show this to staff." :
+    count === 0 ? "No stamps yet. Order a coffee to start." :
+    left === 1 ? "One more stamp and your next coffee is free." : left + " more stamps to a free coffee.";
+  go.textContent = full ? "Redeem free coffee" : "Add stamp";
+}
+
+function sha256(text) {
+  return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buf) {
+    return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+  });
+}
+go.addEventListener("click", function () {
+  if (!window.crypto || !crypto.subtle) { msg.textContent = "This browser can’t check the PIN."; return; }
+  sha256("victoria-stamp:" + pin.value).then(function (h) {
+    if (h !== PIN_HASH) { msg.textContent = "Wrong PIN. Ask staff to enter it."; pin.focus(); return; }
+    stamp();
+  });
+});
+function stamp() {
+  pin.value = "";
+  if (count >= TOTAL) { count = 0; lastAdded = -1; msg.textContent = "Free coffee redeemed. Card reset."; }
+  else { lastAdded = count; count++; msg.textContent = "Stamp added."; }
+  save(); render();
+}
+pin.addEventListener("keydown", function (e) { if (e.key === "Enter") go.click(); });
+render();
+</script>
+</body>
+</html>
